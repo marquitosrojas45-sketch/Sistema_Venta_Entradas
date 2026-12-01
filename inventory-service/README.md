@@ -1,30 +1,16 @@
-# Inventory & Stock Service (`inventory-service`)
+# Inventory Service (`inventory-service` — Puerto `3001`)
 
-## Descripción
-Microservicio encargado del catálogo de entradas a eventos, la persistencia de existencias y la **encapsulación de la exclusión mutua distribuida** mediante Redis para garantizar la consistencia del stock ante operaciones concurrentes.
+Microservicio propietario único del catálogo de entradas y del stock: persiste las existencias en MongoDB y **encapsula el bloqueo distribuido en Redis** (`SET NX PX 5000` + liberación atómica con Script Lua) para evitar sobreventas concurrentes.
 
-## Decisión Arquitectónica Clave: Propiedad del Lock
-Al ser el propietario único del dato de stock (`MongoDB tp6_inventario`), `inventory-service` encapsula el mecanismo de bloqueo distribuido (Redis). Cualquier intento de compra o reducción de existencias debe pasar por este servicio, el cual adquiere un lock temporal (`lock:producto:<nombre>`), ejecuta el decremento atómico y libera el recurso mediante scripts Lua atómicos. Si el recurso está bloqueado, responde `HTTP 409 Conflict`.
+> **Documentación completa de responsabilidades y flujos:** [`../documentacion/02-microservicios/responsabilidades-inventario.md`](../documentacion/02-microservicios/responsabilidades-inventario.md)
 
-## Tecnologías Principales
-* **Node.js y Express.js**
-* **MongoDB con Mongoose:** Persistencia de catálogo y stock en `tp6_inventario`.
-* **Redis Client:** Gestión de locks distribuidos atómicos (`SET NX PX` y Lua Script de liberación segura).
-* **JsonWebToken:** Verificación criptográfica de tokens propagados y RBAC.
-* **Winston:** Logging de reducciones y bloqueos de concurrencia.
-* **Swagger UI:** Documentación interactiva OpenAPI 3.0 en `/api-docs`.
+## Almacenamiento y Stack
+* **Bases propias:** MongoDB `inventory-db:27017` (`tp6_inventario`) y Redis `inventory-redis:6379` (locks `lock:producto:...`).
+* **Librerías:** Express, Mongoose, `redis`, `jsonwebtoken`, `crypto.randomUUID`, Winston, Swagger UI (`/api-docs`).
+* **Dependencias de otros microservicios:** Ninguna (verifica el JWT propagado de forma autónoma).
 
-## Puerto
-* Por defecto: `3001` (configurable mediante `PORT`).
-
-## Variables de Entorno
-* `PORT`: Puerto de escucha del servidor HTTP (3001).
-* `MONGODB_URI`: URL de conexión a MongoDB (`mongodb://inventory-db:27017/tp6_inventario`).
-* `REDIS_URL`: URL de conexión al broker de locks Redis (`redis://redis:6379` en Docker).
-* `JWT_SECRET`: Clave simétrica compartida para verificación de tokens.
-
-## Endpoints Principales
-* `GET /health`: Healthcheck y estado de conexión a MongoDB y Redis.
-* `GET /api/inventario`: Catálogo y existencias actuales (público).
-* `POST /api/inventario/stock`: Creación o modificación de stock (exclusivo `ADMIN`).
-* `PUT /api/inventario/reducir`: Reducción concurrente con lock en Redis (`USER` o `ADMIN`).
+## Endpoints
+* `GET /health` — Estado del servicio y conexión a MongoDB y Redis (Público).
+* `GET /api/inventario` — Consulta del catálogo y stock disponible (Público).
+* `POST /api/inventario/stock` — Carga o modificación manual de stock (Solo `ADMIN`).
+* `PUT /api/inventario/reducir` — Descuento concurrente protegido por lock en Redis (`USER` o `ADMIN`).

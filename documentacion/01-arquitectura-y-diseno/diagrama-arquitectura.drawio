@@ -1,0 +1,62 @@
+<mxfile host="65bd71144e">
+    <diagram id="HtjBdibTBGlVeweCLakJ" name="Arquitectura Microservicios Final">
+        <mxGraphModel dx="799" dy="501" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="client-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" value="&lt;b&gt;Cliente HTTP&lt;/b&gt;&lt;br&gt;(Web / Postman / Suite de Tests)" vertex="1">
+                    <mxGeometry height="60" width="280" x="440" y="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="docker-net" parent="1" style="swimlane;whiteSpace=wrap;html=1;fillColor=#fafafa;strokeColor=#999999;dashed=1;startSize=30;" value="Red Interna Docker Compose (backend-net)" vertex="1">
+                    <mxGeometry height="580" width="1000" x="70" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="user-svc" parent="docker-net" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;User Service (:3000)&lt;/b&gt;&lt;br&gt;Identidad, Registro, Login,&lt;br&gt;Emisión JWT (HS256) y RBAC" vertex="1">
+                    <mxGeometry height="90" width="220" x="60" y="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="checkout-svc" parent="docker-net" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Checkout Service (:3002)&lt;/b&gt;&lt;br&gt;Orquestador de Compras (Stateless)&lt;br&gt;Timeout 3000ms + Propagación JWT" vertex="1">
+                    <mxGeometry height="90" width="230" x="390" y="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="inventory-svc" parent="docker-net" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;Inventory Service (:3001)&lt;/b&gt;&lt;br&gt;Catálogo, Propiedad de Stock&lt;br&gt;y Encapsulación de Concurrencia (Lock)" vertex="1">
+                    <mxGeometry height="90" width="240" x="710" y="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="users-db" parent="docker-net" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;MongoDB (users-db)&lt;/b&gt;&lt;br&gt;BD: tp6_usuarios&lt;br&gt;Volumen: users_mongo_data" vertex="1">
+                    <mxGeometry height="100" width="160" x="90" y="340" as="geometry"/>
+                </mxCell>
+                <mxCell id="inventory-redis" parent="docker-net" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;b&gt;Redis (inventory-redis)&lt;/b&gt;&lt;br&gt;Locks Distribuidos de Stock&lt;br&gt;(SET NX PX 5000 + Lua)" vertex="1">
+                    <mxGeometry height="100" width="170" x="620" y="340" as="geometry"/>
+                </mxCell>
+                <mxCell id="inventory-db" parent="docker-net" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;MongoDB (inventory-db)&lt;/b&gt;&lt;br&gt;BD: tp6_inventario&lt;br&gt;Volumen: inventory_mongo_data" vertex="1">
+                    <mxGeometry height="100" width="170" x="810" y="340" as="geometry"/>
+                </mxCell>
+                <mxCell id="edge-user-db" edge="1" parent="docker-net" source="user-svc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;" target="users-db" value="Lectura/Escritura Exclusiva">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="edge-checkout-inv" edge="1" parent="docker-net" source="checkout-svc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeWidth=2;dashed=1;" target="inventory-svc" value="HTTP PUT /api/inventario/reducir&lt;br&gt;(Propaga Authorization: Bearer JWT)">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="505" y="50"/>
+                            <mxPoint x="830" y="50"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge-inv-redis" edge="1" parent="docker-net" source="inventory-svc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;" target="inventory-redis" value="1. Adquiere y Libera Lock">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="edge-inv-db" edge="1" parent="docker-net" source="inventory-svc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;" target="inventory-db" value="2. Descuenta Stock ($inc: -1)">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="edge-client-user" edge="1" parent="1" source="client-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;" target="user-svc" value="POST /auth/login (:3000)">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="edge-client-checkout" edge="1" parent="1" source="client-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;" target="checkout-svc" value="POST /api/comprar (:3002)">
+                    <mxGeometry relative="1" x="-0.4483" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge-client-inv" edge="1" parent="1" source="client-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;" target="inventory-svc" value="GET /api/inventario (:3001)">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

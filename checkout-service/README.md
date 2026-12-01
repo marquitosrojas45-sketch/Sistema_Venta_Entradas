@@ -1,26 +1,14 @@
-# Checkout & Transaction Service (`checkout-service`)
+# Checkout Service (`checkout-service` — Puerto `3002`)
 
-## Descripción
-Microservicio encargado de la orquestación del flujo de compras en el sistema distribuido. Valida la identidad del comprador y delega la reducción de existencias hacia `inventory-service` propagando el token de seguridad JWT.
+Microservicio **100% *Stateless*** (sin base de datos ni Redis propios) que orquesta el proceso de compra: autentica y autoriza al comprador mediante JWT y delega la reducción de stock a `inventory-service` propagando el token y aplicando un timeout de `3000 ms` (`AbortController`).
 
-## Desacoplamiento y Concurrencia
-`checkout-service` **no almacena stock ni se conecta a Redis**. La responsabilidad de exclusión mutua y bloqueo concurrente está encapsulada en `inventory-service`. `checkout-service` actúa como orquestador, aplicando políticas de resiliencia (timeout de 3000ms con `AbortController`) y transmitiendo las respuestas de éxito o conflicto (409) al cliente final.
+> **Documentación completa de responsabilidades y flujos:** [`../documentacion/02-microservicios/responsabilidades-checkout.md`](../documentacion/02-microservicios/responsabilidades-checkout.md)
 
-## Tecnologías Principales
-* **Node.js y Express.js**
-* **Fetch API nativo:** Comunicación HTTP REST sincrónica con `inventory-service`.
-* **JsonWebToken:** Verificación criptográfica autónoma del token JWT del cliente.
-* **Winston:** Registro estructurado de eventos transaccionales y auditoría.
-* **Swagger UI:** Documentación interactiva OpenAPI 3.0 en `/api-docs`.
+## Almacenamiento y Stack
+* **Persistencia propia:** Ninguna (*Stateless*, escalable horizontalmente a múltiples réplicas).
+* **Librerías:** Express, `jsonwebtoken`, `fetch` nativo + `AbortController`, Winston, Swagger UI (`/api-docs`).
+* **Dependencias de otros microservicios:** Consume `inventory-service` (`http://inventory-service:3001`).
 
-## Puerto
-* Por defecto: `3002` (configurable mediante `PORT`).
-
-## Variables de Entorno
-* `PORT`: Puerto de escucha del servidor HTTP (3002).
-* `INVENTORY_SERVICE_URL`: URL del microservicio de inventario (`http://inventory-service:3001` en Docker).
-* `JWT_SECRET`: Clave simétrica para validar la autenticidad del token del comprador.
-
-## Endpoints Principales
-* `GET /health`: Healthcheck de disponibilidad de servicio.
-* `POST /api/comprar`: Orquestación de compra con propagación de JWT a Inventario (`USER` o `ADMIN`).
+## Endpoints
+* `GET /health` — Estado de disponibilidad del servicio (Público).
+* `POST /api/comprar` — Ejecuta una compra propagando el JWT hacia Inventario y traduciendo respuestas `200`, `400`, `401`, `403`, `404`, `409` y `503` (`USER` o `ADMIN`).
